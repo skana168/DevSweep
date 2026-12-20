@@ -255,7 +255,7 @@ fn delete_module_item(item: &PlanItem, mode: DeleteMode) -> Result<(), FailureRe
     if !fs::symlink_metadata(path).map_err(io_reason)?.is_dir() {
         return Err(FailureReason::Other);
     }
-    if mode == DeleteMode::Direct || cfg!(windows) {
+    if mode == DeleteMode::Direct {
         prepare_module_permissions(path).map_err(io_reason)?;
     }
     match mode {
@@ -302,8 +302,9 @@ fn prepare_module_permissions(path: &Path) -> io::Result<()> {
 }
 
 fn move_to_trash(path: &Path) -> Result<(), FailureReason> {
-    #[cfg(windows)]
-    clear_readonly(path);
+    // Never mutate readonly attributes before asking the OS to recycle an item.
+    // On Windows shares without a Recycle Bin, trash::delete must fail closed;
+    // clearing attributes first can turn that failure into permanent deletion.
     // The crate canonicalizes to verbatim paths itself, so long paths are covered.
     trash::delete(path).map_err(|err| trash_reason(&err))
 }
